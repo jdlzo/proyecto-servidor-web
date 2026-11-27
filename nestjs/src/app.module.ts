@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import {ConfigService, ConfigModule} from '@nestjs/config'
-import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -9,7 +8,7 @@ import { HorarioModule } from './horario/horario.module.js';
 import { JustificanteModule } from './justificante/justificante.module.js';
 import { AsistenciaModule } from './asistencia/asistencia.module.js';
 import {UsuarioModule} from './usuario/usuario.module.js'
-export const { ObserveModule, ObserveInstrument } = createObserveModule();
+import { AuthModule } from './auth/auth.module.js';
 
 
 @Module({
@@ -28,18 +27,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         synchronize: false,
       }),
     }),
-    // Distributed tracing, auto-correlated logs, request/job metrics, error
-    // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com
-    ObserveModule.forRoot({
-      appKey: 'YOUR_APP_KEY',
-      appSecret: 'YOUR_APP_SECRET',
-      serviceId: 'nestjs',
-    }),
     RolModule,
     HorarioModule,
     JustificanteModule,
     AsistenciaModule,
-    UsuarioModule
+    UsuarioModule,
+    AuthModule
   ],
   controllers: [AppController],
   providers: [AppService],
