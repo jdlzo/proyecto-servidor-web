@@ -30,6 +30,32 @@ El recurso central alrededor del cual orbita la API es la entidad **Asistencia**
 * **Propósito:** registrar, gestionar y calcular los estados de puntualidad de cada empleado basado en el horario.
 * **Funcionalidad clave:** Representa el evento de marcación diario de un usuario, calculando de manera automática el tiempo de atraso en función del Horario asignado, asociando los Justificantes que respalden faltas, y registrando las estampas de tiempo (timestamp) de entrada y salida.
 
+## Acceso a Swagger
+
+1. Ingresa a la carpeta del backend:
+
+   ```bash
+   cd nestjs
+   ```
+
+2. Instala las dependencias y inicia el servidor NestJS:
+
+   ```bash
+   npm install
+   npm run start:dev
+   ```
+
+3. Abre Swagger en el navegador:
+
+   [http://localhost:3000/docs](http://localhost:3000/docs)
+
+Swagger permite consultar y ejecutar los endpoints disponibles. Para probar rutas protegidas:
+
+1. Ejecuta `POST /auth/login` y copia el `access token` devuelto.
+2. Selecciona **Authorize** en Swagger.
+3. Introduce el token en el campo de autenticación Bearer.
+4. Ejecuta los endpoints autorizados directamente desde la interfaz.
+
 ## Diagrama de Entidades
 
 * **asistencia:** gestiona las marcaciones diarias de entrada y salida de los usuarios.
