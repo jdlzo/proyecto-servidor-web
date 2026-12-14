@@ -30,6 +30,15 @@ describe('RolesGuard', () => {
         expect(guard.canActivate(createContext({ sub: 1, cedula: '1234567890', rol: Role.ADMIN }))).toBe(true);
     });
 
+    it('normaliza mayúsculas y alias de rol antes de autorizar', () => {
+        const guard = createGuard([Role.ESTUDIANTE]);
+        expect(guard.canActivate(createContext({
+            sub: 1,
+            cedula: '1234567890',
+            rol: 'Estudiante',
+        }))).toBe(true);
+    });
+
     it('rechaza con 403 cuando el rol no está autorizado', () => {
         const guard = createGuard([Role.ADMIN]);
         expect(() => guard.canActivate(createContext({ sub: 1, cedula: '1234567890', rol: Role.ESTUDIANTE })))

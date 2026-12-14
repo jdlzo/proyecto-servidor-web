@@ -16,8 +16,8 @@ export class asistencia {
     @Column({type: 'time'})
     hora_entrada: string;
 
-    @Column({type: 'time'})
-    hora_salida: string;
+    @Column({type: 'time', nullable: true})
+    hora_salida: string | null;
 
     @Column({type: 'varchar', length: 20})
     estado: string;

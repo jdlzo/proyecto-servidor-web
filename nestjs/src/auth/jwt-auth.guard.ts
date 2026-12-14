@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Role } from './role.enum.js';
+import { normalizeRole, Role } from './role.enum.js';
 
 export interface AuthenticatedUser {
     sub: number;
@@ -37,7 +37,8 @@ export class JwtAuthGuard implements CanActivate {
             throw new UnauthorizedException('Token inválido');
         }
 
-        request.user = payload;
+        const role = normalizeRole(payload.rol);
+        request.user = role ? { ...payload, rol: role } : payload;
         return true;
     }
 }

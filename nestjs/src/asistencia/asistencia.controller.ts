@@ -32,7 +32,7 @@ export class AsistenciaController {
 
     @Get()
     @UseGuards(JwtAuthGuard)
-    @ApiOperation({ summary: 'Listar asistencias con filtros y paginación' })
+    @ApiOperation({ summary: 'Listar asistencias según el rol: ADMIN ve DOCENTE; DOCENTE ve ESTUDIANTE y lo propio' })
     @ApiQuery({ name: 'usuarioid', required: false, example: 3 })
     @ApiQuery({ name: 'fecha', required: false, example: '2026-11-15' })
     @ApiQuery({ name: 'estado', required: false, enum: ['A_TIEMPO', 'ATRASO', 'FALTA', 'JUSTIFICADO'] })
@@ -47,12 +47,23 @@ export class AsistenciaController {
 
     @Get(':id')
     @UseGuards(JwtAuthGuard)
-    @ApiOperation({ summary: 'Obtener una asistencia por id' })
+    @ApiOperation({ summary: 'Obtener una asistencia dentro del alcance del rol autenticado' })
     @ApiParam({ name: 'id', example: 1 })
     @ApiResponse({ status: 200, description: 'Asistencia encontrada' })
     @ApiResponse({ status: 404, description: 'Asistencia no encontrada' })
-    findOne(@Param('id', ParseIntPipe) id: number) {
-        return this.asistenciaService.findOne(id);
+    findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthenticatedUser) {
+        return this.asistenciaService.findOne(id, user);
+    }
+
+    @Post('marcar')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.ESTUDIANTE, Role.DOCENTE)
+    @ApiOperation({ summary: 'Marcar la asistencia personal del estudiante o docente autenticado' })
+    @ApiResponse({ status: 201, description: 'Asistencia registrada' })
+    @ApiResponse({ status: 403, description: 'Solo estudiantes y docentes pueden marcar su asistencia' })
+    @ApiResponse({ status: 409, description: 'La asistencia de hoy ya fue registrada' })
+    markAttendance(@CurrentUser() user: AuthenticatedUser) {
+        return this.asistenciaService.markAttendance(user);
     }
 
     @Post()
@@ -62,8 +73,8 @@ export class AsistenciaController {
     @ApiResponse({ status: 201, description: 'Asistencia creada' })
     @ApiResponse({ status: 403, description: 'Rol sin permisos' })
     @ApiResponse({ status: 409, description: 'Ya existe asistencia para ese usuario y fecha' })
-    create(@Body() dto: CreateAsistenciaDto) {
-        return this.asistenciaService.create(dto);
+    create(@Body() dto: CreateAsistenciaDto, @CurrentUser() user: AuthenticatedUser) {
+        return this.asistenciaService.create(dto, user);
     }
 
     @Patch(':id')
@@ -72,8 +83,12 @@ export class AsistenciaController {
     @ApiOperation({ summary: 'Actualizar asistencia (ADMIN, DOCENTE)' })
     @ApiParam({ name: 'id', example: 1 })
     @ApiResponse({ status: 200, description: 'Asistencia actualizada' })
-    update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateAsistenciaDto) {
-        return this.asistenciaService.update(id, dto);
+    update(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() dto: UpdateAsistenciaDto,
+        @CurrentUser() user: AuthenticatedUser,
+    ) {
+        return this.asistenciaService.update(id, dto, user);
     }
 
     @Delete(':id')
@@ -82,7 +97,7 @@ export class AsistenciaController {
     @ApiOperation({ summary: 'Eliminar asistencia (ADMIN, DOCENTE)' })
     @ApiParam({ name: 'id', example: 1 })
     @ApiResponse({ status: 200, description: 'Asistencia eliminada' })
-    remove(@Param('id', ParseIntPipe) id: number) {
-        return this.asistenciaService.remove(id);
+    remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthenticatedUser) {
+        return this.asistenciaService.remove(id, user);
     }
 }

@@ -200,9 +200,178 @@ describe('Control de Asistencia API (e2e)', () => {
         expect(created.body.nombre).toBe('INVITADO');
     });
 
+    it('solo permite crear usuarios sin horario cuando lo hace ADMIN', async () => {
+        const adminToken = await login('1111111111', 'admin1234');
+        const roles = await request(app.getHttpServer())
+            .get('/rol')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .expect(200);
+        const studentRole = roles.body.find((role: { nombre: string }) => role.nombre === 'ESTUDIANTE');
+
+        const created = await request(app.getHttpServer())
+            .post('/usuario')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                cedula: '4444444444',
+                nombreuser: 'Sin',
+                apellido: 'Horario',
+                contrasena: 'password123',
+                cargo: 'Estudiante',
+                rolid: studentRole.id,
+            })
+            .expect(201);
+
+        expect(created.body.horarioid).toBeNull();
+    });
+
+    it('permite al estudiante marcar su propia asistencia una vez al día', async () => {
+        const estudianteToken = await login('3333333333', 'estudiante1234');
+        const marked = await request(app.getHttpServer())
+            .post('/asistencia/marcar')
+            .set('Authorization', `Bearer ${estudianteToken}`)
+            .send({ usuarioid: seed.adminId, estado: 'FALTA' })
+            .expect(201);
+
+        expect(marked.body.usuarioid).toBe(seed.estudianteId);
+        expect(['A_TIEMPO', 'ATRASO']).toContain(marked.body.estado);
+        expect(marked.body.hora_salida).toBeNull();
+
+        await request(app.getHttpServer())
+            .post('/asistencia/marcar')
+            .set('Authorization', `Bearer ${estudianteToken}`)
+            .expect(409);
+
+        await request(app.getHttpServer())
+            .post('/asistencia')
+            .set('Authorization', `Bearer ${estudianteToken}`)
+            .send({
+                usuarioid: seed.adminId,
+                fecha: '2026-11-15',
+                hora_entrada: '08:00',
+                hora_salida: '17:00',
+                estado: 'A_TIEMPO',
+            })
+            .expect(403);
+    });
+
+    it('permite al docente marcar y consultar su propia asistencia, no la del admin', async () => {
+        const docenteToken = await login('2222222222', 'docente1234');
+        const adminToken = await login('1111111111', 'admin1234');
+
+        const marked = await request(app.getHttpServer())
+            .post('/asistencia/marcar')
+            .set('Authorization', `Bearer ${docenteToken}`)
+            .send({ usuarioid: seed.adminId })
+            .expect(201);
+        expect(marked.body.usuarioid).toBe(seed.docenteId);
+
+        const ownAttendance = await request(app.getHttpServer())
+            .get(`/asistencia?usuarioid=${seed.docenteId}`)
+            .set('Authorization', `Bearer ${docenteToken}`)
+            .expect(200);
+        expect(ownAttendance.body.data).toHaveLength(1);
+        expect(ownAttendance.body.data[0].usuarioid).toBe(seed.docenteId);
+
+        await request(app.getHttpServer())
+            .post('/asistencia/marcar')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .expect(403);
+    });
+
+    it('filtra asistencias por jerarquía: ADMIN ve docentes y DOCENTE ve estudiantes y lo propio', async () => {
+        const adminToken = await login('1111111111', 'admin1234');
+        const docenteToken = await login('2222222222', 'docente1234');
+        const estudianteToken = await login('3333333333', 'estudiante1234');
+
+        const docenteRecord = await request(app.getHttpServer())
+            .post('/asistencia')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                usuarioid: seed.docenteId,
+                fecha: '2026-11-15',
+                hora_entrada: '08:00',
+                hora_salida: '17:00',
+                estado: 'A_TIEMPO',
+            })
+            .expect(201);
+        const studentRecord = await request(app.getHttpServer())
+            .post('/asistencia')
+            .set('Authorization', `Bearer ${docenteToken}`)
+            .send({
+                usuarioid: seed.estudianteId,
+                fecha: '2026-11-15',
+                hora_entrada: '08:00',
+                hora_salida: '17:00',
+                estado: 'A_TIEMPO',
+            })
+            .expect(201);
+        const teacherOwnRecord = await request(app.getHttpServer())
+            .post('/asistencia/marcar')
+            .set('Authorization', `Bearer ${docenteToken}`)
+            .expect(201);
+        await request(app.getHttpServer())
+            .post('/asistencia/marcar')
+            .set('Authorization', `Bearer ${estudianteToken}`)
+            .expect(201);
+
+        const adminList = await request(app.getHttpServer())
+            .get('/asistencia')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .expect(200);
+        expect(adminList.body.data).toHaveLength(2);
+        expect(adminList.body.data.every((row: { usuarioid: number }) =>
+            row.usuarioid === seed.docenteId,
+        )).toBe(true);
+
+        const teacherList = await request(app.getHttpServer())
+            .get('/asistencia')
+            .set('Authorization', `Bearer ${docenteToken}`)
+            .expect(200);
+        expect(teacherList.body.data).toHaveLength(4);
+        expect(teacherList.body.data.map((row: { usuarioid: number }) => row.usuarioid))
+            .toEqual(expect.arrayContaining([seed.docenteId, seed.estudianteId]));
+
+        const studentList = await request(app.getHttpServer())
+            .get('/asistencia')
+            .set('Authorization', `Bearer ${estudianteToken}`)
+            .expect(200);
+        expect(studentList.body.data).toHaveLength(2);
+        expect(studentList.body.data.every((row: { usuarioid: number }) =>
+            row.usuarioid === seed.estudianteId,
+        )).toBe(true);
+
+        await request(app.getHttpServer())
+            .get(`/asistencia/${studentRecord.body.id}`)
+            .set('Authorization', `Bearer ${adminToken}`)
+            .expect(403);
+        await request(app.getHttpServer())
+            .get(`/asistencia/${docenteRecord.body.id}`)
+            .set('Authorization', `Bearer ${estudianteToken}`)
+            .expect(403);
+        await request(app.getHttpServer())
+            .get(`/asistencia/${teacherOwnRecord.body.id}`)
+            .set('Authorization', `Bearer ${adminToken}`)
+            .expect(200);
+    });
+
+    it('no permite seleccionar el rol al registrarse públicamente', async () => {
+        await request(app.getHttpServer())
+            .post('/auth/register')
+            .send({
+                cedula: '5555555555',
+                nombreuser: 'Usuario',
+                apellido: 'Publico',
+                contrasena: 'password123',
+                cargo: 'Estudiante',
+                rolid: 1,
+            })
+            .expect(400);
+    });
+
     it('ejecuta el flujo CRUD de justificantes respetando la propiedad del recurso', async () => {
         const estudianteToken = await login('3333333333', 'estudiante1234');
         const adminToken = await login('1111111111', 'admin1234');
+        const docenteToken = await login('2222222222', 'docente1234');
 
         const created = await request(app.getHttpServer())
             .post('/justificante')
@@ -219,6 +388,19 @@ describe('Control de Asistencia API (e2e)', () => {
             .set('Authorization', `Bearer ${estudianteToken}`)
             .expect(200);
         expect(found.body.id).toBe(justificanteId);
+
+        await request(app.getHttpServer())
+            .patch(`/justificante/${justificanteId}`)
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({ estado: 'APROBADO' })
+            .expect(403);
+
+        const reviewed = await request(app.getHttpServer())
+            .patch(`/justificante/${justificanteId}`)
+            .set('Authorization', `Bearer ${docenteToken}`)
+            .send({ estado: 'APROBADO' })
+            .expect(200);
+        expect(reviewed.body.estado).toBe('APROBADO');
 
         const updated = await request(app.getHttpServer())
             .patch(`/justificante/${justificanteId}`)

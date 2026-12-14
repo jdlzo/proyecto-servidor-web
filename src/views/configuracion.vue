@@ -1,339 +1,373 @@
 <template>
-  <section class="config-panel">
+  <main class="config-panel">
     <header class="config-header">
-      <h2>Configuración del Sistema</h2>
-      <p class="subtitulo">Administra las cuentas de los empleados, administradores y sus roles.</p>
+      <div>
+        <h1>Administrar usuarios</h1>
+        <p>Los cambios se guardan en la API y requieren el rol ADMIN.</p>
+      </div>
+      <router-link to="/admin">Volver al dashboard</router-link>
     </header>
 
-    <div class="config-grid">
-      
-      <div class="card form-card">
-        <h3>{{ editandoId ? '📝 Editar Usuario' : '➕ Añadir Nuevo Usuario' }}</h3>
-        
-        <form @submit.prevent="guardarUsuario">
-          <div class="form-group">
-            <label>Nombre Completo</label>
-            <input v-model="form.nombre" type="text" placeholder="Ej. Juan Pérez" required>
-          </div>
+    <p v-if="error" class="message error-message" role="alert">{{ error }}</p>
+    <p v-if="success" class="message success-message" role="status">{{ success }}</p>
 
-          <div class="form-group">
-            <label>Nombre de Usuario (Login)</label>
-            <input v-model="form.usuario" type="text" placeholder="Ej. juan.perez" required>
-          </div>
-
-          <div class="form-group">
-            <label>Contraseña</label>
-            <input v-model="form.password" type="text" placeholder="Ej. 12345abc" required>
-          </div>
-
-          <div class="form-group">
-            <label>Rol del Usuario</label>
-            <select v-model="form.rol">
-              <option value="empleado">Empleado</option>
-              <option value="admin">Administrador</option>
-            </select>
-          </div>
-
-          <div class="form-acciones">
-            <button type="submit" class="btn btn-guardar">
-              {{ editandoId ? 'Actualizar' : 'Registrar Usuario' }}
-            </button>
-            <button v-if="editandoId" type="button" @click="cancelarEdicion" class="btn btn-cancelar">
-              Cancelar
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card table-card">
-        <h3>Usuarios en el Sistema ({{ store.empleados.length }})</h3>
-        
-        <div class="table-container">
-          <table class="tabla-usuarios">
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Usuario</th>
-                <th>Rol</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="user in store.empleados" :key="user.id">
-                <td class="user-nombre">{{ user.nombre }}</td>
-                <td><code>{{ user.usuario }}</code></td>
-                <td>
-                  <span :class="['badge-rol', user.rol]">
-                    {{ user.rol === 'admin' ? '👑 Admin' : '👤 Empleado' }}
-                  </span>
-                </td>
-                <td class="acciones-celda">
-                  <button @click="cargarParaEditar(user)" class="btn-icon btn-edit" title="Editar">✏️</button>
-                  <button @click="eliminarUsuario(user.id)" class="btn-icon btn-delete" title="Eliminar">🗑️</button>
-                  
-                </td>
-              </tr>
-            </tbody>
-          </table>
+    <section class="panel">
+      <h2>{{ editingId ? "Editar usuario" : "Crear usuario" }}</h2>
+      <form class="user-form" @submit.prevent="guardarUsuario">
+        <label>
+          Cédula
+          <input v-model.trim="form.cedula" type="text" inputmode="numeric" minlength="10" maxlength="10" required>
+        </label>
+        <label>
+          Nombre
+          <input v-model.trim="form.nombreuser" type="text" required>
+        </label>
+        <label>
+          Apellido
+          <input v-model.trim="form.apellido" type="text" required>
+        </label>
+        <label>
+          Cargo
+          <input v-model.trim="form.cargo" type="text" required>
+        </label>
+        <label>
+          Contraseña {{ editingId ? "(dejar vacía para conservarla)" : "" }}
+          <input
+            v-model="form.contrasena"
+            type="password"
+            :required="!editingId"
+            minlength="6"
+            autocomplete="new-password"
+          >
+        </label>
+        <label>
+          Rol
+          <select v-model="form.rolid" required>
+            <option value="" disabled>Selecciona un rol</option>
+            <option v-for="rol in roles" :key="rol.id" :value="String(rol.id)">
+              {{ rol.nombre }}
+            </option>
+          </select>
+        </label>
+        <label>
+          Horario (opcional)
+          <select v-model="form.horarioid">
+            <option value="">Sin horario asignado</option>
+            <option v-for="horario in horarios" :key="horario.id" :value="String(horario.id)">
+              #{{ horario.id }} · {{ horario.hora_entrada }}–{{ horario.hora_salida }}
+            </option>
+          </select>
+        </label>
+        <div class="form-actions">
+          <button type="submit" :disabled="saving || loading">
+            {{ saving ? "Guardando..." : editingId ? "Guardar cambios" : "Crear usuario" }}
+          </button>
+          <button v-if="editingId" class="secondary-button" type="button" @click="cancelarEdicion">
+            Cancelar
+          </button>
         </div>
-      </div>
+      </form>
+    </section>
 
-    </div>
-  </section>
+    <section class="panel">
+      <div class="section-heading">
+        <h2>Usuarios ({{ usuarios.length }})</h2>
+        <button class="secondary-button" type="button" :disabled="loading" @click="cargarDatos">
+          Actualizar
+        </button>
+      </div>
+      <p v-if="loading">Cargando usuarios...</p>
+      <p v-else-if="usuarios.length === 0">No hay usuarios registrados.</p>
+      <div v-else class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Cédula</th>
+              <th>Nombre</th>
+              <th>Cargo</th>
+              <th>Rol</th>
+              <th>Horario</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="usuario in usuarios" :key="usuario.id">
+              <td>{{ usuario.cedula }}</td>
+              <td>{{ usuario.nombreuser }} {{ usuario.apellido }}</td>
+              <td>{{ usuario.cargo }}</td>
+              <td>{{ roleName(usuario.rolid) }}</td>
+              <td>{{ usuario.horarioid || "—" }}</td>
+              <td>{{ usuario.estado ? "Activo" : "Inactivo" }}</td>
+              <td class="actions">
+                <button class="secondary-button" type="button" @click="editarUsuario(usuario)">
+                  Editar
+                </button>
+                <button class="danger-button" type="button" @click="eliminarUsuario(usuario)">
+                  Eliminar
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
 </template>
 
 <script>
-import { store } from "@/store";
+import { api } from "@/services/api";
+
+function emptyForm() {
+  return {
+    cedula: "",
+    nombreuser: "",
+    apellido: "",
+    cargo: "",
+    contrasena: "",
+    rolid: "",
+    horarioid: "",
+  };
+}
 
 export default {
   data() {
     return {
-      store,
-      form: {
-        nombre: "",
-        usuario: "",
-        password: "",
-        rol: "empleado"
-      },
-      editandoId: null 
+      usuarios: [],
+      roles: [],
+      horarios: [],
+      form: emptyForm(),
+      editingId: null,
+      loading: false,
+      saving: false,
+      error: "",
+      success: "",
     };
   },
+  mounted() {
+    this.cargarDatos();
+  },
   methods: {
-
-    guardarUsuario() {
-      if (this.editandoId) {
-
-        const index = this.store.empleados.findIndex(e => e.id === this.editandoId);
-        if (index !== -1) {
-          this.store.empleados[index] = { 
-            ...this.store.empleados[index], 
-            ...this.form 
-          };
+    roleName(roleId) {
+      return this.roles.find((role) => role.id === roleId)?.nombre || `Rol #${roleId}`;
+    },
+    async cargarDatos() {
+      this.loading = true;
+      this.error = "";
+      try {
+        const [usuarios, roles, horarios] = await Promise.all([
+          api.get("/usuario"),
+          api.get("/rol"),
+          api.get("/horario"),
+        ]);
+        if (![usuarios, roles, horarios].every(Array.isArray)) {
+          throw new Error("La API devolvió datos con un formato inesperado.");
         }
-      } else {
-
-        const nuevoUsuario = { 
-          id: Date.now(), 
-          ...this.form, 
-          asistencias: 0, 
-          atrasos: 0, 
-          inasistencias: 0 
-        };
-        this.store.empleados.push(nuevoUsuario);
-      }
-
-
-      this.store.guardarEnLocal();
-      
-      alert("¡Guardado correctamente!");
-      this.resetearFormulario();
-    },
-
-
-    eliminarUsuario(id) {
-      if (confirm("¿Seguro que quieres borrar?")) {
-        this.store.eliminarEmpleado(id); // Esto llama a guardarEnLocal dentro del store
-        if (this.editandoId === id) this.resetearFormulario();
+        this.usuarios = usuarios;
+        this.roles = roles;
+        this.horarios = horarios;
+      } catch (error) {
+        this.error = error.message || "No se pudo cargar la configuración.";
+      } finally {
+        this.loading = false;
       }
     },
-
-
-    cargarParaEditar(usuario) {
-      this.editandoId = usuario.id;
-      this.form = { ...usuario };
+    editarUsuario(usuario) {
+      this.error = "";
+      this.success = "";
+      this.editingId = usuario.id;
+      this.form = {
+        cedula: usuario.cedula,
+        nombreuser: usuario.nombreuser,
+        apellido: usuario.apellido,
+        cargo: usuario.cargo,
+        contrasena: "",
+        rolid: String(usuario.rolid || ""),
+        horarioid: String(usuario.horarioid || ""),
+      };
     },
+    cancelarEdicion() {
+      this.editingId = null;
+      this.form = emptyForm();
+    },
+    async guardarUsuario() {
+      this.error = "";
+      this.success = "";
+      this.saving = true;
+      const payload = {
+        cedula: this.form.cedula,
+        nombreuser: this.form.nombreuser,
+        apellido: this.form.apellido,
+        cargo: this.form.cargo,
+        rolid: Number(this.form.rolid),
+      };
+      if (this.form.contrasena) payload.contrasena = this.form.contrasena;
+      if (this.form.horarioid) payload.horarioid = Number(this.form.horarioid);
 
-    resetearFormulario() {
-      this.editandoId = null;
-      this.form = { nombre: "", usuario: "", password: "", rol: "empleado" };
-    }
-  }
+      try {
+        if (this.editingId) {
+          await api.patch(`/usuario/${this.editingId}`, payload);
+          this.success = "Usuario actualizado correctamente.";
+        } else {
+          await api.post("/usuario", payload);
+          this.success = "Usuario creado correctamente.";
+        }
+        this.cancelarEdicion();
+        await this.cargarDatos();
+      } catch (error) {
+        this.error = error.message || "No se pudo guardar el usuario.";
+      } finally {
+        this.saving = false;
+      }
+    },
+    async eliminarUsuario(usuario) {
+      if (!window.confirm(`¿Eliminar a ${usuario.nombreuser} ${usuario.apellido}?`)) return;
+
+      this.error = "";
+      this.success = "";
+      try {
+        await api.delete(`/usuario/${usuario.id}`);
+        this.success = "Usuario eliminado correctamente.";
+        if (this.editingId === usuario.id) this.cancelarEdicion();
+        await this.cargarDatos();
+      } catch (error) {
+        this.error = error.message || "No se pudo eliminar el usuario.";
+      }
+    },
+  },
 };
 </script>
 
 <style scoped>
-
 .config-panel {
-  padding: 30px;
   max-width: 1200px;
   margin: 0 auto;
-  font-family: system-ui, sans-serif;
+  padding: 24px;
   color: #1e293b;
+  font-family: Arial, sans-serif;
+}
+
+.config-header,
+.section-heading,
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .config-header {
-  margin-bottom: 26px;
+  margin-bottom: 20px;
 }
 
-.config-header h2 {
-  font-size: 24px;
-  margin: 0 0 4px 0;
+.config-header h1,
+.panel h2 {
+  margin: 0 0 8px;
 }
 
-.subtitulo {
+.config-header p {
   margin: 0;
   color: #64748b;
-  font-size: 14px;
 }
 
-/* Grid de distribución (Formulario Izquierda - Tabla Derecha) */
-.config-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 24px;
-}
-
-@media (min-width: 850px) {
-  .config-grid {
-    grid-template-columns: 380px 1fr;
-  }
-}
-
-/* Tarjetas */
-.card {
+.panel {
+  margin: 16px 0;
+  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
   background: white;
-  padding: 24px;
-  border-radius: 12px;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.06);
-  border: 1px solid #f1f5f9;
 }
 
-.card h3 {
-  margin: 0 0 20px 0;
-  font-size: 16px;
-  color: #0f172a;
-  border-bottom: 2px solid #f1f5f9;
-  padding-bottom: 10px;
+.user-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
 }
 
-/* Formularios */
-.form-group {
-  display: flex;
-  flex-direction: column;
+.user-form label {
+  display: grid;
   gap: 6px;
-  margin-bottom: 16px;
 }
 
-.form-group label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #475569;
-}
-
-.form-group input, 
-.form-group select {
-  padding: 10px 12px;
+.user-form input,
+.user-form select {
+  min-width: 0;
+  padding: 9px;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 14px;
-  outline: none;
-  transition: border-color 0.2s;
+  border-radius: 6px;
 }
 
-.form-group input:focus, 
-.form-group select:focus {
-  border-color: #6366f1;
-}
-
-.form-acciones {
+.form-actions {
   display: flex;
+  align-items: end;
   gap: 8px;
-  margin-top: 20px;
 }
 
-/* Botones */
-.btn {
-  padding: 10px 16px;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
-  flex: 1;
-}
-
-.btn-guardar {
-  background-color: #4f46e5;
-  color: white;
-}
-
-.btn-guardar:hover {
-  background-color: #4338ca;
-}
-
-.btn-cancelar {
-  background-color: #e2e8f0;
-  color: #475569;
-}
-
-.btn-cancelar:hover {
-  background-color: #cbd5e1;
-}
-
-/* Tabla de Usuarios */
-.table-container {
+.table-wrap {
   overflow-x: auto;
+  margin-top: 12px;
 }
 
-.tabla-usuarios {
+table {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 14px;
 }
 
-.tabla-usuarios th, 
-.tabla-usuarios td {
-  padding: 12px 16px;
-  border-bottom: 1px solid #f1f5f9;
+th,
+td {
+  padding: 10px;
+  border-bottom: 1px solid #e2e8f0;
 }
 
-.tabla-usuarios th {
-  background-color: #f8fafc;
-  color: #64748b;
-  font-weight: 600;
+th {
+  background: #f8fafc;
+  color: #475569;
 }
 
-.user-nombre {
-  font-weight: 600;
+button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #4f46e5;
+  color: white;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.secondary-button {
+  border: 1px solid #cbd5e1;
+  background: white;
   color: #334155;
 }
 
-/* Etiquetas de roles (Badges) */
-.badge-rol {
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
+.danger-button {
+  background: #b91c1c;
 }
 
-.badge-rol.admin {
-  background-color: #fee2e2;
+.message {
+  padding: 12px;
+  border-radius: 6px;
+}
+
+.error-message {
+  background: #fee2e2;
   color: #991b1b;
 }
 
-.badge-rol.empleado {
-  background-color: #e0f2fe;
-  color: #0369a1;
+.success-message {
+  background: #dcfce7;
+  color: #166534;
 }
 
-/* Botones de acción de la tabla */
-.acciones-celda {
-  display: flex;
-  gap: 8px;
-}
-
-.btn-icon {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 16px;
-  padding: 4px;
-  border-radius: 6px;
-  transition: background-color 0.2s;
-}
-
-.btn-icon:hover {
-  background-color: #f1f5f9;
+@media (max-width: 600px) {
+  .config-header,
+  .section-heading {
+    align-items: flex-start;
+  }
 }
 </style>

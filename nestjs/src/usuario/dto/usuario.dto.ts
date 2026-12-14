@@ -43,12 +43,14 @@ export class CreateUsuarioDto {
     @Min(1, { message: 'El ID del rol debe ser válido' })
     rolid: number;
 
-    @ApiProperty({ example: 1, description: 'ID del horario' })
-    @IsNotEmpty({ message: 'El ID del horario es obligatorio' })
-    @Transform(({ value }) => Number(value))
+    @ApiPropertyOptional({ example: 1, description: 'ID del horario (opcional)' })
+    @IsOptional()
+    @Transform(({ value }) =>
+        value === undefined || value === null || value === '' ? undefined : Number(value),
+    )
     @IsInt({ message: 'El ID del horario debe ser un número entero' })
     @Min(1, { message: 'El ID del horario debe ser válido' })
-    horarioid: number;
+    horarioid?: number;
 }
 
 export class UpdateUsuarioDto extends PartialType(CreateUsuarioDto) {}

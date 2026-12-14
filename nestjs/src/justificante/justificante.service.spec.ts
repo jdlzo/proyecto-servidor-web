@@ -69,6 +69,20 @@ describe('JustificanteService', () => {
         expect(repository.save).toHaveBeenCalled();
     });
 
+    it('impide que ADMIN apruebe o rechace justificantes', async () => {
+        const { service, repository } = createService();
+        vi.mocked(repository.findOneBy).mockResolvedValue({
+            id: 1,
+            usuarioid: 5,
+            estado: 'PENDIENTE',
+        } as justificante);
+
+        await expect(service.update(1, { estado: 'APROBADO' }, admin)).rejects.toBeInstanceOf(
+            ForbiddenException,
+        );
+        expect(repository.save).not.toHaveBeenCalled();
+    });
+
     it('impide que un estudiante elimine un justificante ajeno', async () => {
         const { service, repository } = createService();
         vi.mocked(repository.findOneBy).mockResolvedValue({ id: 1, usuarioid: 2 } as justificante);

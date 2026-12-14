@@ -35,6 +35,10 @@ Inicializa el esquema (crea tablas y siembra los roles base `ADMIN`, `DOCENTE`,
 psql -U postgres -d servernest -f database/init.sql
 ```
 
+El mismo comando también actualiza una tabla `justificante` antigua: renombra `usuario_id` y
+`archivo_adjunto`, y agrega `motivo` y `fecha` conservando sus registros. Si ya tenías la base,
+vuelve a ejecutar el comando apuntando al valor de `DB_NAME` en `.env` y reinicia la API.
+
 ## Compilar y ejecutar
 
 ```bash
@@ -67,12 +71,14 @@ La API queda disponible en `http://localhost:3000` y Swagger en
 | Roles | `POST/PATCH/DELETE /rol` | `ADMIN` |
 | Horarios | `GET /horario`, `GET /horario/:id` | Autenticado |
 | Horarios | `POST/PATCH/DELETE /horario` | `ADMIN` |
-| Asistencias | `GET /asistencia` | Autenticado (no-staff solo ve las propias) |
-| Asistencias | `POST/PATCH/DELETE /asistencia` | `ADMIN`, `DOCENTE` |
+| Asistencias | `GET /asistencia`, `GET /asistencia/:id` | `ADMIN`: solo DOCENTE; `DOCENTE`: ESTUDIANTE y lo propio; `ESTUDIANTE`: lo propio |
+| Asistencias | `POST /asistencia/marcar` | `ESTUDIANTE`, `DOCENTE` (registra solo su asistencia de hoy) |
+| Asistencias | `POST /asistencia` | `ADMIN` para DOCENTE; `DOCENTE` para ESTUDIANTE |
+| Asistencias | `PATCH/DELETE /asistencia/:id` | Solo dentro del alcance de lectura del rol |
 | Justificantes | `GET /justificante` | Autenticado (no-staff solo ve los propios) |
 | Justificantes | `POST /justificante` | Autenticado (se fuerza el propietario) |
-| Justificantes | `PATCH /justificante/:id` | Dueño o `ADMIN`/`DOCENTE` (solo staff cambia `estado`) |
-| Justificantes | `DELETE /justificante/:id` | Dueño, `ADMIN` o `DOCENTE` |
+| Justificantes | `PATCH /justificante/:id` | Dueño puede editar sus datos; solo `DOCENTE` puede revisar el estado |
+| Justificantes | `DELETE /justificante/:id` | Dueño o `ADMIN` |
 
 Reglas de propiedad destacadas:
 
@@ -81,6 +87,9 @@ Reglas de propiedad destacadas:
 - Un usuario no-staff solo puede crear/editar/eliminar sus propios justificantes.
 - Al crear un justificante, el sistema fuerza `usuarioid` al usuario autenticado (salvo staff)
   y el `estado` inicial siempre es `PENDIENTE`.
+- `POST /asistencia/marcar` obtiene el usuario, fecha, hora y estado desde la sesión y el servidor;
+  no acepta que estudiantes o docentes marquen asistencia para otra persona. Solo permite una
+  marcación diaria por usuario.
 
 ### Formato de errores
 

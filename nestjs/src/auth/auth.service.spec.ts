@@ -99,7 +99,7 @@ describe('AuthService', () => {
             rolid: 2,
             horarioid: null,
             contrasena,
-            rol: { id: 2, nombre: 'DOCENTE' },
+            rol: { id: 2, nombre: 'Docente' },
         });
 
         const response = await service.login({ cedula: registerDto.cedula, contrasena: 'clave-segura' });

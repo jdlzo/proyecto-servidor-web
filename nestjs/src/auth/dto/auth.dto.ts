@@ -27,11 +27,6 @@ export class RegisterDto {
     @IsNotEmpty()
     cargo: string;
 
-    @ApiPropertyOptional({ example: 3, description: 'ID del rol. Por defecto ESTUDIANTE.' })
-    @IsOptional()
-    @IsInt()
-    rolid?: number;
-
     @ApiPropertyOptional({ example: 1 })
     @IsOptional()
     @IsInt()

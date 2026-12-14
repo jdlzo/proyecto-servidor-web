@@ -58,7 +58,7 @@ export class justificanteController {
 
     @Patch(':id')
     @UseGuards(JwtAuthGuard)
-    @ApiOperation({ summary: 'Actualizar un justificante (dueño o ADMIN/DOCENTE)' })
+    @ApiOperation({ summary: 'Actualizar un justificante (dueño; solo DOCENTE puede revisar el estado)' })
     @ApiParam({ name: 'id', example: 1 })
     @ApiResponse({ status: 200, description: 'Justificante actualizado' })
     @ApiResponse({ status: 403, description: 'Sin permisos sobre el justificante' })

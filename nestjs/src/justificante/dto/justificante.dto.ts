@@ -31,7 +31,7 @@ export class CreateJustificanteDto {
 }
 
 export class UpdateJustificanteDto extends PartialType(CreateJustificanteDto) {
-    @ApiPropertyOptional({ enum: ESTADOS_JUSTIFICANTE, example: 'APROBADO', description: 'Solo ADMIN/DOCENTE pueden cambiar el estado' })
+    @ApiPropertyOptional({ enum: ESTADOS_JUSTIFICANTE, example: 'APROBADO', description: 'Solo DOCENTE puede cambiar el estado' })
     @IsOptional()
     @IsIn(ESTADOS_JUSTIFICANTE, { message: 'Estado de justificante inválido' })
     estado?: string;

@@ -1,62 +1,72 @@
 <template>
   <div class="login-page">
     <div class="login">
-
       <h1>Control de Asistencia</h1>
-
-      <input type="text" placeholder="Usuario" v-model="usuario">
-      <input type="password" placeholder="Contraseña" v-model="password">
-
-      <button @click="iniciarSesion">
-        Iniciar Sesión
-      </button>
-
+      <form @submit.prevent="iniciarSesion">
+        <label for="cedula">Cédula</label>
+        <input
+          id="cedula"
+          v-model.trim="cedula"
+          type="text"
+          inputmode="numeric"
+          autocomplete="username"
+          placeholder="Cédula"
+          required
+        >
+        <label for="contrasena">Contraseña</label>
+        <input
+          id="contrasena"
+          v-model="contrasena"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Contraseña"
+          required
+        >
+        <p v-if="error" class="login-error" role="alert">{{ error }}</p>
+        <button type="submit" :disabled="cargando">
+          {{ cargando ? "Ingresando..." : "Iniciar Sesión" }}
+        </button>
+      </form>
     </div>
   </div>
 </template>
 
 <script>
 import "../assets/CSS/login.css";
-import { store } from "@/store"; // Asegúrate de importar el store
+import { api } from "@/services/api";
+import { roleHome } from "@/auth/role-home";
+import { store } from "@/store";
 
 export default {
   data() {
     return {
-      store, // <--- ¡ESTO FALTABA! Así el componente sabe qué es this.store
-      usuario: "",
-      password: ""
+      cedula: "",
+      contrasena: "",
+      cargando: false,
+      error: this.$route.query.reason === "expired"
+        ? "Tu sesión expiró. Inicia sesión nuevamente."
+        : "",
     };
   },
-
   methods: {
-    iniciarSesion() {
-  console.log("--- DEBUG LOGIN ---");
-  console.log("Lista de empleados en el store:", this.store.empleados);
-  console.log("Lo que escribió el usuario:", this.usuario);
-  console.log("Lo que escribió el password:", this.password);
+    async iniciarSesion() {
+      this.cargando = true;
+      this.error = "";
 
-  const user = this.store.empleados.find(u => {
-    // Vamos a ver qué comparación está fallando
-    console.log(`Comparando con ${u.usuario} - Password: ${u.password}`);
-    return u.usuario === this.usuario && u.password === this.password;
-  });
-
-  if (!user) {
-    alert("Credenciales incorrectas. Mira la consola (F12) para ver por qué.");
-    return;
-  }
-  if (user.activo === false) {
-    alert("Acceso denegado: Tu usuario está desactivado. Contacta al administrador.");
-    return;
-  }
-
-  this.store.iniciarSesion(user);
-  if (user.rol === "admin") {
-    this.$router.push("/admin");
-  } else {
-    this.$router.push("/empleado");
-  }
-}
-  }
+      try {
+        const authResponse = await api.post(
+          "/auth/login",
+          { cedula: this.cedula, contrasena: this.contrasena },
+          { auth: false },
+        );
+        store.iniciarSesion(authResponse);
+        await this.$router.replace(roleHome(authResponse.user?.rol));
+      } catch (error) {
+        this.error = error.message || "No se pudo iniciar sesión.";
+      } finally {
+        this.cargando = false;
+      }
+    },
+  },
 };
 </script>

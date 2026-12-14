@@ -26,4 +26,14 @@ describe('JwtAuthGuard', () => {
         await expect(guard.canActivate(createContext(request))).resolves.toBe(true);
         expect(request.user).toEqual(payload);
     });
+
+    it('normalizes legacy role names from an existing token', async () => {
+        const payload = { sub: 7, cedula: '1234567890', rol: 'Estudiante' };
+        const jwtService = { verifyAsync: vi.fn().mockResolvedValue(payload) } as unknown as JwtService;
+        const guard = new JwtAuthGuard(jwtService);
+        const request: any = { headers: { authorization: 'Bearer valid-token' } };
+
+        await expect(guard.canActivate(createContext(request))).resolves.toBe(true);
+        expect(request.user.rol).toBe('ESTUDIANTE');
+    });
 });

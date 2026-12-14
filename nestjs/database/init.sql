@@ -31,6 +31,55 @@ CREATE TABLE IF NOT EXISTS JUSTIFICANTE (
     enviado_en TIMESTAMP DEFAULT NOW(),
     CONSTRAINT justifiusuario FOREIGN KEY (usuarioid) REFERENCES USUARIO(id) ON DELETE CASCADE
 );
+
+-- Upgrade the legacy justificante schema without discarding existing records.
+DO $migration$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'justificante'
+          AND column_name = 'usuario_id'
+    ) AND NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'justificante'
+          AND column_name = 'usuarioid'
+    ) THEN
+        ALTER TABLE justificante RENAME COLUMN usuario_id TO usuarioid;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'justificante'
+          AND column_name = 'archivo_adjunto'
+    ) AND NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'justificante'
+          AND column_name = 'evidencia'
+    ) THEN
+        ALTER TABLE justificante RENAME COLUMN archivo_adjunto TO evidencia;
+    END IF;
+END
+$migration$;
+
+ALTER TABLE justificante ADD COLUMN IF NOT EXISTS evidencia VARCHAR(255);
+ALTER TABLE justificante ADD COLUMN IF NOT EXISTS motivo VARCHAR(255);
+ALTER TABLE justificante ADD COLUMN IF NOT EXISTS fecha DATE;
+
+UPDATE justificante
+SET motivo = 'Motivo no especificado'
+WHERE motivo IS NULL OR BTRIM(motivo) = '';
+
+UPDATE justificante
+SET fecha = COALESCE(enviado_en::DATE, CURRENT_DATE)
+WHERE fecha IS NULL;
+
+ALTER TABLE justificante ALTER COLUMN motivo SET NOT NULL;
+ALTER TABLE justificante ALTER COLUMN fecha SET NOT NULL;
+
 CREATE TABLE IF NOT EXISTS ASISTENCIA (
     id SERIAL PRIMARY KEY,
     usuarioid INT NOT NULL,

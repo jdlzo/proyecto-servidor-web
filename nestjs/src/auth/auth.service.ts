@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { Repository } from 'typeorm';
@@ -7,7 +7,7 @@ import { usuario } from '../usuario/entities/usuario.entity.js';
 import { rol } from '../rol/entities/rol.entity.js';
 import { RegisterDto } from './dto/auth.dto.js';
 import { LoginDto } from './dto/auth.dto.js';
-import { Role } from './role.enum.js';
+import { normalizeRole, Role } from './role.enum.js';
 
 @Injectable()
 export class AuthService {
@@ -24,21 +24,20 @@ export class AuthService {
         }
 
         const defaultRole = await this.roles.findOneBy({ nombre: Role.ESTUDIANTE });
+        if (!defaultRole) {
+            throw new ForbiddenException('El rol ESTUDIANTE no está configurado');
+        }
 
         const user = this.users.create({
             ...dto,
             contrasena: await bcrypt.hash(dto.contrasena, 12),
             estado: true,
-            rolid: dto.rolid ?? defaultRole?.id ?? null,
+            rolid: defaultRole.id,
             horarioid: dto.horarioid ?? null,
         });
         const savedUser = await this.users.save(user);
 
-        const rolNombre = dto.rolid
-            ? (await this.roles.findOneBy({ id: dto.rolid }))?.nombre ?? Role.ESTUDIANTE
-            : defaultRole?.nombre ?? Role.ESTUDIANTE;
-
-        return this.createAuthResponse(savedUser, rolNombre);
+        return this.createAuthResponse(savedUser, defaultRole.nombre);
     }
 
     async login(dto: LoginDto) {
@@ -57,10 +56,15 @@ export class AuthService {
     }
 
     private async createAuthResponse(user: usuario, rolNombre: string | null) {
+        const role = normalizeRole(rolNombre);
+        if (!role) {
+            throw new ForbiddenException('La cuenta no tiene un rol válido asignado');
+        }
+
         const accessToken = await this.jwtService.signAsync({
             sub: user.id,
             cedula: user.cedula,
-            rol: rolNombre,
+            rol: role,
             rolid: user.rolid,
         });
 
@@ -76,7 +80,7 @@ export class AuthService {
                 cargo: user.cargo,
                 estado: user.estado,
                 rolid: user.rolid,
-                rol: rolNombre,
+                rol: role,
                 horarioid: user.horarioid,
             },
         };

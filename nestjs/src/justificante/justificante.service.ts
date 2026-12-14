@@ -61,6 +61,9 @@ export class JustificanteService {
 
     async update(id: number, dto: UpdateJustificanteDto, user: AuthenticatedUser): Promise<justificante> {
         const registro = await this.findOne(id, user);
+        if (dto.estado !== undefined && user.rol !== Role.DOCENTE) {
+            throw new ForbiddenException('Solo un docente puede revisar justificantes');
+        }
 
         const changes: Partial<justificante> = {
             motivo: dto.motivo,
@@ -68,7 +71,7 @@ export class JustificanteService {
             evidencia: dto.evidencia,
         };
 
-        if (this.isStaff(user)) {
+        if (user.rol === Role.DOCENTE) {
             changes.estado = dto.estado;
         }
 
