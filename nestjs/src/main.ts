@@ -34,7 +34,12 @@ async function bootstrap() {
   SwaggerModule.setup('docs', app, document, {
     swaggerOptions: { persistAuthorization: true },
   });
-
+  app.enableCors({
+  origin: (process.env.CORS_ORIGIN ??
+    'http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000').split(','),
+  credentials: true,
+  });
+  app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3000);
 }
 await bootstrap();

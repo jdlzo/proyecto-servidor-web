@@ -19,6 +19,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
+        ssl: config.get('DB_SSL') === 'true' ? { rejectUnauthorized: false } : false,
         type: 'postgres', host: config.getOrThrow('DB_HOST'),
         port: Number(config.getOrThrow('DB_PORT')),
         username: config.getOrThrow('DB_USERNAME'),
